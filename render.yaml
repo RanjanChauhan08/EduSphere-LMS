@@ -1,0 +1,82 @@
+# Render Blueprint — deploys the full EduSphere LMS stack in one go.
+# https://render.com/docs/blueprint-spec
+#
+# Creates: Postgres, Redis, the analytics (FastAPI) service, the business
+# API (Express), the background worker, and the Next.js web frontend.
+# Env vars that reference other services (DATABASE_URL, ANALYTICS_URL,
+# NEXT_PUBLIC_API_URL, etc.) are wired automatically via `fromService`/
+# `fromDatabase` so nothing needs to be typed in by hand except secrets
+# Render itself generates (JWT_SECRET is auto-generated, see below).
+
+databases:
+  - name: edusphere-db
+    plan: free
+    databaseName: edusphere
+    user: edusphere
+
+services:
+  - type: redis
+    name: edusphere-redis
+    plan: free
+    ipAllowList: []
+
+  - type: web
+    name: edusphere-analytics
+    runtime: docker
+    plan: free
+    dockerfilePath: ./services/analytics/Dockerfile
+    dockerContext: ./services/analytics
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+
+  - type: web
+    name: edusphere-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./services/api/Dockerfile
+    dockerContext: ./services/api
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: edusphere-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ANALYTICS_URL
+        fromService:
+          name: edusphere-analytics
+          type: web
+          property: host
+      - key: PORT
+        value: "4000"
+
+  - type: worker
+    name: edusphere-worker
+    runtime: docker
+    plan: free
+    dockerfilePath: ./workers/Dockerfile
+    dockerContext: ./workers
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: edusphere-db
+          property: connectionString
+
+  - type: web
+    name: edusphere-web
+    runtime: docker
+    plan: free
+    dockerfilePath: ./services/web/Dockerfile
+    dockerContext: ./services/web
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          name: edusphere-api
+          type: web
+          property: host
+      - key: NEXT_PUBLIC_ANALYTICS_URL
+        fromService:
+          name: edusphere-analytics
+          type: web
+          property: host
