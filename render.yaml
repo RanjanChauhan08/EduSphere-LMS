@@ -11,6 +11,10 @@
 # NEXT_PUBLIC_API_URL, etc.) are wired automatically via `fromService`/
 # `fromDatabase` so nothing needs to be typed in by hand except secrets
 # Render itself generates (JWT_SECRET is auto-generated, see below).
+#
+# Note: envVarKey: RENDER_EXTERNAL_URL (not `property: host`) is required
+# to get the full https://*.onrender.com URL — `property: host` only
+# returns the bare service slug, which breaks fetch() calls.
 
 databases:
   - name: edusphere-db
@@ -46,7 +50,7 @@ services:
         fromService:
           name: edusphere-analytics
           type: web
-          property: host
+          envVarKey: RENDER_EXTERNAL_URL
       - key: PORT
         value: "4000"
 
@@ -61,9 +65,9 @@ services:
         fromService:
           name: edusphere-api
           type: web
-          property: host
+          envVarKey: RENDER_EXTERNAL_URL
       - key: NEXT_PUBLIC_ANALYTICS_URL
         fromService:
           name: edusphere-analytics
           type: web
-          property: host
+          envVarKey: RENDER_EXTERNAL_URL
