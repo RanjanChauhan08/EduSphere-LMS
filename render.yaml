@@ -11,10 +11,6 @@
 # NEXT_PUBLIC_API_URL, etc.) are wired automatically via `fromService`/
 # `fromDatabase` so nothing needs to be typed in by hand except secrets
 # Render itself generates (JWT_SECRET is auto-generated, see below).
-#
-# Note: envVarKey: RENDER_EXTERNAL_URL (not `property: host`) is required
-# to get the full https://*.onrender.com URL — `property: host` only
-# returns the bare service slug, which breaks fetch() calls.
 
 databases:
   - name: edusphere-db
@@ -38,7 +34,7 @@ services:
     runtime: docker
     plan: free
     dockerfilePath: ./services/api/Dockerfile
-    dockerContext: ./services/api
+    dockerContext: . # repo root -- api image bundles db/migrations too (see Dockerfile)
     envVars:
       - key: DATABASE_URL
         fromDatabase:
