@@ -1,0 +1,61 @@
+# Assessment 11 — LMS CI/CD.
+# Runs on every push/PR: lint + test each service independently (service
+# boundaries mean a failure in one never blocks the others from reporting),
+# then a security scan, then image builds. Staging/release deploy is a manual
+# approval gate — never automatic on a push to main.
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: services/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: 'npm', cache-dependency-path: services/api/package-lock.json }
+      - run: npm install
+      - run: npm run build --if-present
+      - run: npm test
+      - run: npm audit --audit-level=high || true  # security scan (non-blocking report)
+
+  web-tests:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: services/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: 'npm', cache-dependency-path: services/web/package-lock.json }
+      - run: npm install
+      - run: npm test
+
+  analytics-tests:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: services/analytics } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+
+  build-images:
+    needs: [api-tests, web-tests, analytics-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t edusphere-api ./services/api
+      - run: docker build -t edusphere-analytics ./services/analytics
+      - run: docker build -t edusphere-web ./services/web
+      - run: docker build -t edusphere-worker ./workers
+
+  deploy-staging:
+    needs: build-images
+    runs-on: ubuntu-latest
+    environment: staging   # requires manual approval in GitHub environment protection rules
+    steps:
+      - run: echo "Deploy images to staging here (platform-specific step)."

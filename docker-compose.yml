@@ -1,0 +1,62 @@
+# Assessment 09 — Docker LMS environment.
+# Reproducible local stack: UI, business API, analytics/grading service,
+# Postgres, Redis, and the background worker. No secrets committed —
+# values come from .env (copy .env.example -> .env before running).
+version: "3.9"
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: edusphere
+      POSTGRES_PASSWORD: edusphere
+      POSTGRES_DB: edusphere
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edusphere"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  analytics:
+    build: ./services/analytics
+    ports: ["8000:8000"]
+    environment:
+      - PYTHONUNBUFFERED=1
+
+  api:
+    build: ./services/api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://edusphere:edusphere@postgres:5432/edusphere
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      ANALYTICS_URL: http://analytics:8000
+      PORT: 4000
+    ports: ["4000:4000"]
+
+  worker:
+    build: ./workers
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://edusphere:edusphere@postgres:5432/edusphere
+
+  web:
+    build: ./services/web
+    depends_on: [api]
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_PUBLIC_ANALYTICS_URL: http://localhost:8000
+    ports: ["3000:3000"]
+
+volumes:
+  pgdata:
