@@ -1,8 +1,21 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from . import grading, analytics, csv_import
 
 app = FastAPI(title="EduSphere Analytics & Grading Service", version="1.0.0")
+
+# The admin reporting page in the web frontend calls this service directly
+# from the browser (see architecture doc: analytics/reporting is FastAPI's
+# own responsibility, not proxied through the business API). Without CORS
+# headers, the browser blocks the fetch before any response body is seen,
+# which surfaces to the user as a bare "TypeError: Failed to fetch".
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/healthz")
